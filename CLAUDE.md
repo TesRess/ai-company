@@ -36,3 +36,4 @@
 | 会社の記録 | `company/` |
 | 会議のルールと議事録 | `company/meetings/` |
 | プロダクト本体 | `products/<名前>/` |
+| オフィスの表示（ドット絵） | `office/index.html`（状態は `office/state.js`。社長が書き換える。コミットしない） |

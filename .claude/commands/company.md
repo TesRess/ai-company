@@ -22,6 +22,7 @@ argument-hint: "[オーナーからのひとこと（任意）]"
 | `取り込み待ち` | 6. 報告 の続き（確認ポイント③） |
 
 続きから始めるときは、まずオーナーに「前回は○○まで進みました」と短く伝えます。
+始めるときに `office/state.js` を今の段階で書き、オーナーに「`office/index.html` をブラウザで開くと、社員の様子が見られます」と一度だけ伝えます。
 
 ## 2. 聞き取り
 
@@ -79,6 +80,31 @@ argument-hint: "[オーナーからのひとこと（任意）]"
   - 取り込む → オーナーの許可を得てプルリクエストを作る（マージはオーナーがする）。
   - 直してほしい → 内容を仕様に足すか判断し、5. に戻る。
 - オーナーが「完了」または「中止」を決めたら、`status.md` を `なし` に戻し、プロダクトの記録に結果を書きます。
+
+## オフィスの表示を更新する
+
+オーナーは `office/index.html` をブラウザで開いて、社員が働く様子をドット絵で見ています。画面は `office/state.js` を数秒ごとに読み直します。
+**社員を呼ぶ直前と、返事を受け取った直後、オーナーに質問する前**に、`office/state.js` を Write で丸ごと書き直します。
+
+```js
+window.OFFICE_STATE = {
+  updated: "YYYY-MM-DD HH:MM",
+  stage: "実装中",              // status.md の段階と同じ値
+  product: "receipt-sorter",    // なければ ""
+  meeting: null,                // 会議中は { name: "仕様会議", round: 2, participants: ["designer", "architect", "qa", "critic"] }
+  members: {
+    ceo: { status: "talking", say: "最近、面倒なことはありますか？" },
+    "backend-engineer": { status: "working", say: "CSVの読み込みを作っています" }
+  },
+  log: ["14:00 技術リーダー: 割り振りを決めました"]
+};
+```
+
+- `members` のキーは社員の名前（`ceo`, `pm`, `researcher`, `designer`, `critic`, `architect`, `frontend-engineer`, `backend-engineer`, `qa`, `writer`, `reviewer`）。書かなかった社員は「待機」になります。
+- `status` は次のどれか: `idle`（待機）, `working`（作業中）, `thinking`（考え中）, `meeting`（会議中）, `talking`（オーナーと話し中）, `waiting`（オーナーの返事待ち）, `done`（完了）。
+- 会議中は `meeting.participants` に入れた社員と社長が会議室に集まります。各自の `say` には、そのラウンドの発言の要点（20字程度）を入れます。
+- `say` と `log` は短く。**個人データの中身は書きません**（要約だけ）。`log` は新しいものを後ろに足し、20件を超えたら古いものから消します。
+- このファイルは `.gitignore` 済みで、コミットされません。
 
 ## 進め方の注意
 

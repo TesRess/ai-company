@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIカンパニー オフィス</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f2eee4;
+    --panel: #fffaf0;
+    --ink: #2b2a33;
+    --muted: #6d6a75;
+    --line: #d8d0bf;
+    --live: #2f9a57;
+    --demo: #c9821a;
+    --hi: #2d3a6b;
+    --hi-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15141b; --panel: #1f1e27; --ink: #ecE9f2; --muted: #9b97a8;
+      --line: #34323f; --hi: #6f82d6; --hi-ink: #0f0f16;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15141b; --panel: #1f1e27; --ink: #ece9f2; --muted: #9b97a8;
+    --line: #34323f; --hi: #6f82d6; --hi-ink: #0f0f16;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "DotGothic16", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  }
+  .wrap {
+    max-width: 1240px; margin: 0 auto; padding: 16px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px;
+  }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; font-weight: normal; letter-spacing: .05em; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
+    padding: 2px 10px; border: 2px solid currentColor;
+  }
+  .badge.live { color: var(--live); }
+  .badge.demo { color: var(--demo); }
+  .badge i { width: 8px; height: 8px; background: currentColor; display: inline-block; animation: blink 1.2s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .updated { color: var(--muted); font-size: 13px; }
+
+  .stage {
+    position: relative; width: 100%; aspect-ratio: 360 / 216;
+    border: 4px solid var(--ink); background: #000; overflow: hidden;
+  }
+  .stage canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
+  .bubble {
+    position: absolute; transform: translate(-50%, -100%);
+    background: #fff; color: #1d1c22; border: 2px solid #1d1c22;
+    padding: 2px 7px; font-size: var(--fs, 12px); line-height: 1.35;
+    white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 2px 2px 0 rgba(0,0,0,.35);
+  }
+  .bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -3px;
+    border: 3px solid transparent; border-top: 4px solid #1d1c22;
+  }
+  .bubble b { font-weight: normal; color: #6d6a75; margin-right: 4px; }
+  .tag {
+    position: absolute; transform: translate(-50%, 0);
+    font-size: var(--fs-tag, 10px); color: #fff; background: rgba(20, 18, 28, .62);
+    padding: 0 3px; white-space: nowrap; line-height: 1.3;
+  }
+  .sign {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: var(--fs-tag, 10px); color: #fff8e6; white-space: nowrap; letter-spacing: .1em;
+  }
+  .board {
+    position: absolute; transform: translate(-50%, -50%); text-align: center;
+    font-size: var(--fs-tag, 10px); color: #24304f; white-space: nowrap; line-height: 1.2;
+  }
+
+  aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card { background: var(--panel); border: 2px solid var(--line); padding: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; font-weight: normal; color: var(--muted); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 14px; }
+  .steps li { padding: 2px 8px; border-left: 4px solid var(--line); color: var(--muted); }
+  .steps li.done { color: var(--ink); }
+  .steps li.now { background: var(--hi); color: var(--hi-ink); border-left-color: var(--hi); }
+  .kv { font-size: 14px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .roster { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+  .roster li { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; }
+  .roster .sw { width: 12px; height: 12px; border: 1px solid rgba(0,0,0,.4); }
+  .chip { font-size: 12px; padding: 0 6px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.working { color: #1f7a45; border-color: #1f7a45; }
+  .chip.meeting { color: #b8503f; border-color: #b8503f; }
+  .chip.thinking { color: #4a62b8; border-color: #4a62b8; }
+  .chip.talking, .chip.waiting { color: #a8700f; border-color: #a8700f; }
+  .chip.done { color: #2f9a57; border-color: #2f9a57; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .chip.working { color: #6fd39a; border-color: #6fd39a; }
+    :root:not([data-theme="light"]) .chip.meeting { color: #f08b78; border-color: #f08b78; }
+    :root:not([data-theme="light"]) .chip.thinking { color: #9bb0ff; border-color: #9bb0ff; }
+    :root:not([data-theme="light"]) .chip.talking,
+    :root:not([data-theme="light"]) .chip.waiting { color: #f2c25c; border-color: #f2c25c; }
+  }
+  .log { list-style: none; margin: 0; padding: 0; font-size: 13px; display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+  .log li { border-bottom: 1px dashed var(--line); padding-bottom: 3px; overflow-wrap: anywhere; }
+  .help { grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.7; margin: 0; }
+  .help code { font-family: ui-monospace, monospace; background: var(--panel); padding: 0 4px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AIカンパニー オフィス</h1>
+    <span id="mode" class="badge demo"><i></i><span>デモ</span></span>
+    <span id="updated" class="updated"></span>
+  </header>
+
+  <main>
+    <div class="stage" id="stage">
+      <canvas id="cv" width="360" height="216" aria-label="社員が働いているドット絵のオフィス"></canvas>
+      <div id="overlay"></div>
+    </div>
+  </main>
+
+  <aside>
+    <section class="card">
+      <h2>いまの段階</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+    <section class="card">
+      <h2>仕事</h2>
+      <dl class="kv">
+        <dt>プロダクト</dt><dd id="product">—</dd>
+        <dt>会議</dt><dd id="meeting">—</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>社員</h2>
+      <ul class="roster" id="roster"></ul>
+    </section>
+    <section class="card">
+      <h2>できごと</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </aside>
+
+  <p class="help">
+    <code>/company</code> を動かしているあいだ、社長が <code>office/state.js</code> を書き換え、この画面は数秒ごとに読み直します。
+    <code>state.js</code> がないときはデモを流します。
+  </p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- 定数 ----------
+  const W = 360, H = 216;
+  const HALL = { top: 102, row1: 152, row2: 205 };
+  const WALKWAY = [8, 352];
+  const SPEED = 64; // px / 秒
+  const STAGES = ["なし", "提案中", "仕様作成中", "仕様確認待ち", "実装中", "レビュー中", "取り込み待ち"];
+  const STAGE_LABEL = { "なし": "待機・聞き取り" };
+  const STATUS_LABEL = {
+    idle: "待機", working: "作業中", thinking: "考え中", meeting: "会議中",
+    talking: "オーナーと話し中", waiting: "オーナー待ち", done: "完了"
+  };
+
+  const SKIN = "#f2c9a0";
+  // desk: 席の位置（足もとの座標）。face: up=背中を向けてモニターに向かう / down=こちら向き
+  const MEMBERS = [
+    { id: "ceo", name: "社長", hair: "#2a1d16", shirt: "#2d3a6b", pants: "#1d2238", accent: "#d64541",
+      desk: { x: 52, y: 63, face: "down", hall: "top", via: [[52, 102], [52, 80]] } },
+    { id: "pm", name: "企画", hair: "#5a3a22", shirt: "#e98a3c", pants: "#3b3a4a", accent: "#fff1d6", desk: rowDesk(36, 1) },
+    { id: "researcher", name: "リサーチ", hair: "#1f1f2a", shirt: "#2f9c95", pants: "#2f3340", accent: "#d8fff9", desk: rowDesk(84, 1) },
+    { id: "designer", name: "デザイナー", hair: "#c0584a", shirt: "#e66a9a", pants: "#3a2f45", accent: "#ffe0ee", desk: rowDesk(132, 1) },
+    { id: "critic", name: "辛口", hair: "#d9d4c7", shirt: "#7a4fb0", pants: "#2b2440", accent: "#1d1830", desk: rowDesk(180, 1) },
+    { id: "reviewer", name: "レビュー", hair: "#3b2b1f", shirt: "#6c7380", pants: "#2a2d36", accent: "#e8ecf2", desk: rowDesk(312, 1) },
+    { id: "architect", name: "技術リーダー", hair: "#1a1a1a", shirt: "#3d7a3e", pants: "#262f26", accent: "#cfe8c9", desk: rowDesk(36, 2) },
+    { id: "frontend-engineer", name: "画面", hair: "#8a5a2b", shirt: "#4aa3df", pants: "#2a3447", accent: "#e3f3ff", desk: rowDesk(96, 2) },
+    { id: "backend-engineer", name: "処理", hair: "#2b2b2b", shirt: "#8b5a3c", pants: "#2f2a26", accent: "#f2dccb", desk: rowDesk(156, 2) },
+    { id: "qa", name: "テスト", hair: "#e0a43a", shirt: "#e0b83a", pants: "#3a3528", accent: "#5a4410", desk: rowDesk(216, 2) },
+    { id: "writer", name: "説明書", hair: "#4a2d3e", shirt: "#d9534f", pants: "#33262a", accent: "#ffe3e1", desk: rowDesk(276, 2) },
+  ];
+  function rowDesk(x, row) {
+    const deskTop = row === 1 ? 114 : 166;
+    const hall = row === 1 ? "row1" : "row2";
+    return { x, y: deskTop + 23, face: "up", hall, deskTop, via: [[x, HALL[hall]]] };
+  }
+
+  // 会議室の席
+  const MEET_DOOR = [176, 102];
+  const MEETING_SEATS = [
+    { x: 130, y: 70, face: "down", via: [MEET_DOOR, [176, 92], [130, 92]] }, // 司会（左端）
+    ...[150, 166, 182, 198].map(x => ({ x, y: 59, face: "down", via: [MEET_DOOR, [176, 92], [236, 92], [236, 42], [x, 42]] })),
+    ...[150, 166, 182, 198].map(x => ({ x, y: 87, face: "up", via: [MEET_DOOR, [176, 94], [x, 94]] })),
+    { x: 222, y: 70, face: "down", via: [MEET_DOOR, [176, 92], [222, 92]] },
+  ].map(s => ({ ...s, hall: "top" }));
+
+  // 休憩スペース
+  const LOUNGE_DOOR = [304, 102];
+  const LOUNGE_SPOTS = [
+    { x: 274, y: 66, face: "down", sofa: true },
+    { x: 292, y: 66, face: "down", sofa: true },
+    { x: 336, y: 62, face: "up" },
+    { x: 318, y: 84, face: "down" },
+  ].map(s => ({ ...s, hall: "top", via: [LOUNGE_DOOR, [304, 92], [s.x, 92]] }));
+
+  // ---------- 状態 ----------
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const overlay = document.getElementById("overlay");
+  const stageEl = document.getElementById("stage");
+
+  let state = null;          // いま表示している OFFICE_STATE
+  let live = false;          // state.js から読めているか
+  let lastJson = "";
+
+  const actors = MEMBERS.map((m, i) => ({
+    ...m, i,
+    x: m.desk.x, y: m.desk.y, face: m.desk.face,
+    loc: m.desk, path: [], walking: false,
+    status: "idle", say: "",
+    coffeeUntil: 0,
+  }));
+  const byId = Object.fromEntries(actors.map(a => [a.id, a]));
+
+  // ---------- 経路 ----------
+  function viaOf(loc) { return (loc.via || [[loc.x, HALL[loc.hall]]]).map(([x, y]) => ({ x, y })); }
+  function route(from, to) {
+    const a = viaOf(from).reverse(), b = viaOf(to);
+    const pts = [...a];
+    const hy1 = HALL[from.hall], hy2 = HALL[to.hall];
+    if (hy1 !== hy2) {
+      const mid = (a[a.length - 1].x + b[0].x) / 2;
+      const wx = mid < W / 2 ? WALKWAY[0] : WALKWAY[1];
+      pts.push({ x: wx, y: hy1 }, { x: wx, y: hy2 });
+    }
+    pts.push(...b, { x: to.x, y: to.y });
+    return pts;
+  }
+  function moveTo(actor, loc) {
+    if (actor.loc === loc) return;
+    actor.path = route(actor.loc, loc);
+    actor.loc = loc;
+    actor.walking = true;
+  }
+
+  // ---------- 状態を役割に当てはめる ----------
+  function applyState(s) {
+    state = s;
+    const members = s.members || {};
+    const meeting = s.meeting && Array.isArray(s.meeting.participants) ? s.meeting : null;
+    const inMeeting = new Set(meeting ? meeting.participants : []);
+    if (meeting) inMeeting.add("ceo");
+    Object.entries(members).forEach(([id, m]) => { if (m && m.status === "meeting") inMeeting.add(id); });
+
+    // 会議の席：社長が司会席、ほかは順番
+    const seatOf = {};
+    let k = 1;
+    [...inMeeting].forEach(id => {
+      if (!byId[id]) return;
+      if (id === "ceo") seatOf[id] = MEETING_SEATS[0];
+      else if (k < MEETING_SEATS.length) seatOf[id] = MEETING_SEATS[k++];
+    });
+
+    actors.forEach(a => {
+      const m = members[a.id] || {};
+      a.status = inMeeting.has(a.id) ? "meeting" : (m.status || "idle");
+      a.say = (m.say || "").toString();
+      if (seatOf[a.id]) { a.coffeeUntil = 0; moveTo(a, seatOf[a.id]); }
+      else if (a.coffeeUntil <= now) moveTo(a, a.desk);
+    });
+    renderPanel();
+  }
+
+  // ---------- パネル ----------
+  const $ = id => document.getElementById(id);
+  function renderPanel() {
+    const s = state || {};
+    const mode = $("mode");
+    mode.className = "badge " + (live ? "live" : "demo");
+    mode.querySelector("span").textContent = live ? "ライブ" : "デモ";
+    $("updated").textContent = s.updated ? "更新: " + s.updated : "";
+
+    const idx = Math.max(0, STAGES.indexOf(s.stage || "なし"));
+    $("steps").innerHTML = STAGES.map((st, i) =>
+      `<li class="${i < idx ? "done" : i === idx ? "now" : ""}">${esc(STAGE_LABEL[st] || st)}</li>`).join("");
+
+    $("product").textContent = s.product || "—";
+    const mt = s.meeting;
+    $("meeting").textContent = mt && mt.name
+      ? `${mt.name}${mt.round ? `（第${mt.round}ラウンド）` : ""}`
+      : "—";
+
+    $("roster").innerHTML = actors.map(a =>
+      `<li><span class="sw" style="background:${a.shirt}"></span><span>${esc(a.name)}</span>` +
+      `<span class="chip ${a.status}">${esc(STATUS_LABEL[a.status] || a.status)}</span></li>`).join("");
+
+    const log = (s.log || []).slice(-12).reverse();
+    $("log").innerHTML = log.length ? log.map(l => `<li>${esc(l)}</li>`).join("") : "<li>まだありません</li>";
+  }
+  function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  // ---------- state.js の読み込み ----------
+  function loadState() {
+    const sc = document.createElement("script");
+    sc.src = "state.js?t=" + Date.now();
+    sc.onload = () => {
+      sc.remove();
+      const s = window.OFFICE_STATE;
+      if (!s) return;
+      const json = JSON.stringify(s);
+      if (!live) { live = true; demo.stop(); }
+      if (json !== lastJson) { lastJson = json; applyState(s); }
+    };
+    sc.onerror = () => {
+      sc.remove();
+      if (live) { live = false; lastJson = ""; }
+      if (!demo.running) demo.start();
+    };
+    document.head.appendChild(sc);
+  }
+
+  // ---------- デモ ----------
+  const demo = (() => {
+    const t = () => new Date().toTimeString().slice(0, 5);
+    const P1 = ["researcher", "designer", "architect", "critic"];
+    const P2 = ["designer", "architect", "qa", "critic"];
+    const steps = [
+      { stage: "なし", log: "社長: オーナーへの聞き取りを始めました",
+        members: { ceo: { status: "talking", say: "最近、面倒だと感じることはありますか？" } } },
+      { stage: "なし", log: "社長: 困りごとを3つ記録しました",
+        members: { ceo: { status: "thinking", say: "困りごとを整理しています" }, researcher: { status: "working", say: "似たツールを調べています" } } },
+      { stage: "提案中", meeting: { name: "企画会議", round: 1, participants: P1 }, log: "社長: 企画会議を開きました（第1ラウンド）",
+        members: { ceo: { say: "たたき台は5案です。意見をください" }, researcher: { say: "案Bは無料ツールで代用できます" },
+          designer: { say: "案Aは毎朝開く場面が浮かびます" }, architect: { say: "案Aなら1週間で作れます" }, critic: { say: "案Cは毎日使うか怪しいです" } } },
+      { stage: "提案中", meeting: { name: "企画会議", round: 2, participants: P1 }, log: "企画会議: 第2ラウンド",
+        members: { ceo: { say: "では案Aと案Cに絞りましょう" }, researcher: { say: "辛口さんに賛成。案Cは外します" },
+          designer: { say: "案Aは画面を1枚にしたいです" }, architect: { say: "1枚のHTMLで作れます" }, critic: { say: "画面1枚なら懸念は解消です" } } },
+      { stage: "提案中", log: "社長: オーナーに3案を提案しました",
+        members: { ceo: { status: "waiting", say: "案A〜Cから1つ選んでください" } } },
+      { stage: "仕様作成中", product: "receipt-sorter", log: "オーナー: 案Aを選びました → 企画が仕様の下書き",
+        members: { pm: { status: "working", say: "仕様の下書きを書いています" }, ceo: { status: "thinking", say: "会議の準備をしています" } } },
+      { stage: "仕様作成中", product: "receipt-sorter", meeting: { name: "仕様会議", round: 1, participants: P2 }, log: "社長: 仕様会議を開きました",
+        members: { pm: { status: "thinking", say: "ご意見を待っています" }, ceo: { say: "この仕様で2週間に収まりますか？" },
+          designer: { say: "エラーの表示が決まっていません" }, architect: { say: "CSVの形を決めておきたいです" },
+          qa: { say: "完成の条件をもっと具体的に" }, critic: { say: "グラフ機能は今回いりません" } } },
+      { stage: "仕様確認待ち", product: "receipt-sorter", log: "社長: 仕様をオーナーに見せました",
+        members: { ceo: { status: "waiting", say: "仕様の確認をお願いします" }, designer: { status: "working", say: "画面の下書きを描いています" } } },
+      { stage: "実装中", product: "receipt-sorter", log: "技術リーダー: 作り方と割り振りを決めています",
+        members: { architect: { status: "working", say: "担当ごとの場所を決めています" }, ceo: { status: "idle" } } },
+      { stage: "実装中", product: "receipt-sorter", log: "制作チーム: 4人で同時に制作を始めました",
+        members: { "frontend-engineer": { status: "working", say: "一覧の画面を作っています" }, "backend-engineer": { status: "working", say: "CSVの読み込みを作っています" },
+          qa: { status: "working", say: "ダミーデータを作っています" }, writer: { status: "working", say: "使い方を書いています" },
+          architect: { status: "thinking", say: "つなぎ目を確認しています" } } },
+      { stage: "レビュー中", product: "receipt-sorter", log: "テスト担当: テストを実行しました（5/5 ✓）",
+        members: { qa: { status: "done", say: "テストは全部通りました" }, reviewer: { status: "working", say: "仕様と照らしています" },
+          "frontend-engineer": { status: "done" }, "backend-engineer": { status: "done" }, writer: { status: "done" } } },
+      { stage: "取り込み待ち", product: "receipt-sorter", log: "レビュー: 合格 → 社長がオーナーに報告",
+        members: { reviewer: { status: "done", say: "合格です" }, ceo: { status: "waiting", say: "できました！確認をお願いします" } } },
+    ];
+    let i = 0, timer = null, logs = [];
+    function tick() {
+      const st = steps[i % steps.length];
+      if (i % steps.length === 0) logs = [];
+      logs.push(`${t()} ${st.log}`);
+      applyState({ stage: st.stage, product: st.product || "", meeting: st.meeting || null, members: st.members, log: logs.slice() });
+      i++;
+    }
+    return {
+      running: false,
+      start() { if (this.running) return; this.running = true; tick(); timer = setInterval(tick, 9000); },
+      stop() { this.running = false; clearInterval(timer); },
+    };
+  })();
+
+  // ---------- 描画：部品 ----------
+  function R(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+
+  function drawChar(a, t) {
+    const x = Math.round(a.x) - 5, y = Math.round(a.y) - 16;
+    const step = a.walking ? Math.floor(t / 140) % 2 : 0;
+    const typing = !a.walking && a.status === "working" && a.loc === a.desk;
+    const bob = a.walking ? (step ? -1 : 0) : 0;
+    const Y = y + bob;
+    if (a.face === "up") {
+      // 背中
+      R(x + 1, Y, 8, 7, a.hair);
+      R(x + 3, Y + 6, 4, 1, SKIN);
+      R(x + 1, Y + 7, 8, 5, a.shirt);
+      const arm = typing ? (Math.floor(t / 120) % 2) : 0;
+      R(x, Y + 8 - arm, 1, 3, a.shirt);
+      R(x + 9, Y + 8 - (typing ? 1 - arm : 0), 1, 3, a.shirt);
+    } else {
+      R(x + 1, Y, 8, 3, a.hair);
+      R(x + 1, Y + 3, 1, 2, a.hair);
+      R(x + 8, Y + 3, 1, 2, a.hair);
+      R(x + 2, Y + 3, 6, 4, SKIN);
+      const blink = (t + a.i * 777) % 3200 < 120;
+      if (!blink) { R(x + 3, Y + 5, 1, 1, "#1b1b22"); R(x + 6, Y + 5, 1, 1, "#1b1b22"); }
+      if (a.status === "talking" || (a.status === "meeting" && speakerId === a.id)) {
+        if (Math.floor(t / 160) % 2) R(x + 4, Y + 6, 2, 1, "#a8434a");
+      }
+      R(x + 1, Y + 7, 8, 5, a.shirt);
+      R(x + 4, Y + 7, 2, 2, a.accent);
+      R(x, Y + 8, 1, 3, a.shirt);
+      R(x + 9, Y + 8, 1, 3, a.shirt);
+      R(x, Y + 11, 1, 1, SKIN);
+      R(x + 9, Y + 11, 1, 1, SKIN);
+    }
+    R(x + 2, Y + 12, 6, 2, a.pants);
+    if (a.walking) {
+      if (step) { R(x + 2, Y + 14, 2, 2, a.pants); R(x + 6, Y + 14, 2, 1, a.pants); R(x + 2, Y + 15, 2, 1, "#222"); }
+      else { R(x + 2, Y + 14, 2, 1, a.pants); R(x + 6, Y + 14, 2, 2, a.pants); R(x + 6, Y + 15, 2, 1, "#222"); }
+    } else {
+      R(x + 2, Y + 14, 2, 1, a.pants); R(x + 6, Y + 14, 2, 1, a.pants);
+      R(x + 2, Y + 15, 2, 1, "#222"); R(x + 6, Y + 15, 2, 1, "#222");
+    }
+  }
+
+  function drawIcon(a, t) {
+    if (a.walking) return;
+    const x = Math.round(a.x), y = Math.round(a.y) - 22;
+    if (a.status === "thinking") {
+      const n = Math.floor(t / 350) % 4;
+      for (let k = 0; k < 3; k++) if (k < n) R(x - 4 + k * 3, y + 2, 2, 2, "#f5f5f5");
+    } else if (a.status === "waiting") {
+      if (Math.floor(t / 400) % 2) { R(x, y - 2, 2, 4, "#ffd23f"); R(x, y + 3, 2, 1, "#ffd23f"); }
+    } else if (a.status === "done") {
+      R(x - 3, y + 1, 1, 1, "#4be08a"); R(x - 2, y + 2, 1, 1, "#4be08a"); R(x - 1, y + 3, 1, 1, "#4be08a");
+      R(x, y + 2, 1, 1, "#4be08a"); R(x + 1, y + 1, 1, 1, "#4be08a"); R(x + 2, y, 1, 1, "#4be08a");
+    } else if (a.status === "idle" && a.loc === a.desk) {
+      const f = Math.floor((t + a.i * 500) / 600) % 3;
+      R(x + 3 + f, y - f, 3, 1, "#cfd8ff"); R(x + 5 + f, y + 1 - f, 1, 1, "#cfd8ff"); R(x + 3 + f, y + 2 - f, 3, 1, "#cfd8ff");
+    }
+  }
+
+  // モニターの画面に流れるコード
+  const codeCols = ["#7ee787", "#79c0ff", "#ffa657", "#d2a8ff", "#ff7b72"];
+  function drawMonitor(x, y, on, seed, t) {
+    R(x, y, 14, 10, "#26262e");
+    R(x + 6, y + 10, 2, 2, "#26262e");
+    R(x + 4, y + 11, 6, 1, "#26262e");
+    R(x + 1, y + 1, 12, 8, on ? "#10202e" : "#3a3f4a");
+    if (on) {
+      const sh = Math.floor(t / 260) + seed;
+      for (let r = 0; r < 4; r++) {
+        const len = 3 + ((sh + r) * 7 + seed) % 8;
+        const ind = ((sh + r) * 3) % 3;
+        R(x + 2 + ind, y + 2 + r * 2, Math.min(len, 10 - ind), 1, codeCols[(sh + r + seed) % codeCols.length]);
+      }
+      if (Math.floor(t / 400) % 2) R(x + 11, y + 7, 1, 1, "#e6edf3");
+    }
+  }
+
+  function drawDeskRow(a, t) {
+    const d = a.desk;
+    const x = d.x - 13, top = d.deskTop;
+    const on = a.loc === a.desk && !a.walking && ["working", "thinking", "done"].includes(a.status);
+    drawMonitor(d.x - 7, top - 11, on, a.i * 5, t);
+    R(x, top, 26, 3, "#c48a56");
+    R(x, top + 3, 26, 5, "#9a6537");
+    R(x + 1, top + 8, 2, 4, "#6b4424");
+    R(x + 23, top + 8, 2, 4, "#6b4424");
+    // 机の上の小物
+    if (a.i % 3 === 0) { R(x + 2, top - 3, 3, 3, "#f4f1ea"); R(x + 3, top - 2, 1, 1, "#7b4b2a"); } // マグ
+    if (a.i % 3 === 1) { R(x + 20, top - 2, 4, 2, "#e9e2cf"); R(x + 20, top - 3, 4, 1, "#cfc4a8"); } // 書類
+    if (a.i % 3 === 2) { R(x + 21, top - 4, 3, 4, "#3e8e4f"); R(x + 21, top - 1, 3, 1, "#8a5a34"); } // 鉢植え
+  }
+
+  function drawChair(x, feetY) {
+    R(x - 6, feetY - 5, 12, 3, "#4a4d5a");
+    R(x - 5, feetY - 2, 1, 3, "#2f313a");
+    R(x + 4, feetY - 2, 1, 3, "#2f313a");
+  }
+
+  // ---------- 描画：背景 ----------
+  function drawRoom(t) {
+    // 床（通路）
+    R(0, 26, W, H - 26, "#c9a77c");
+    for (let y = 26; y < H; y += 6) R(0, y, W, 1, "#b9966a");
+    for (let y = 26, k = 0; y < H; y += 6, k++) for (let x = (k % 2) * 18; x < W; x += 36) R(x, y, 1, 6, "#b9966a");
+
+    // 壁
+    R(0, 0, W, 26, "#e6dccb");
+    R(0, 22, W, 4, "#a8977c");
+    R(0, 0, W, 2, "#cfc2aa");
+
+    // 社長室（カーペット）
+    R(4, 26, 98, 70, "#7b2f3a");
+    for (let y = 30; y < 96; y += 4) for (let x = 6 + (y % 8 ? 0 : 2); x < 100; x += 4) R(x, y, 1, 1, "#8c3a46");
+    // 会議室（タイル）
+    R(106, 26, 144, 70, "#d9dde3");
+    for (let x = 106; x < 250; x += 12) R(x, 26, 1, 70, "#c4c9d1");
+    for (let y = 26; y < 96; y += 12) R(106, y, 144, 1, "#c4c9d1");
+    // 休憩スペース（ラグ）
+    R(254, 26, 102, 70, "#8fb58a");
+    R(262, 70, 56, 20, "#e8d9a8");
+    R(264, 72, 52, 16, "#d9c58c");
+
+    // ガラスの間仕切り（下側、ドアのすき間あり）
+    const glass = (x1, x2) => { R(x1, 94, x2 - x1, 3, "#9fc3d6"); R(x1, 94, x2 - x1, 1, "#d8eef8"); };
+    glass(4, 42); glass(62, 102); glass(106, 166); glass(186, 250); glass(254, 294); glass(314, 356);
+    R(102, 26, 4, 71, "#a8977c"); R(250, 26, 4, 71, "#a8977c");
+
+    // 窓
+    [[118, 4], [210, 4]].forEach(([x, y]) => {
+      R(x, y, 24, 14, "#5b4a36"); R(x + 1, y + 1, 22, 12, "#8fd0f2");
+      R(x + 1, y + 9, 22, 4, "#bfe6fa"); R(x + 12, y + 1, 1, 12, "#5b4a36");
+      R(x + 4 + (Math.floor(t / 900) % 8), y + 3, 5, 2, "#ffffff");
+    });
+    // ホワイトボード
+    R(148, 3, 54, 18, "#8a8f99"); R(149, 4, 52, 16, "#f6f8fb");
+    R(160, 21, 30, 1, "#8a8f99");
+    // 社長室の額と時計
+    R(18, 5, 26, 14, "#6b4a2b"); R(20, 7, 22, 10, "#3c6e8f"); R(22, 12, 18, 5, "#4f8a4a"); R(34, 9, 3, 3, "#f3d36b");
+    R(76, 6, 12, 12, "#2b2a33"); R(77, 7, 10, 10, "#fdfbf5");
+    const sec = Math.floor(t / 1000) % 12;
+    R(81, 8, 1, 4, "#2b2a33");
+    R(81 + Math.round(Math.sin(sec / 12 * 6.28) * 3), 12 - Math.round(Math.cos(sec / 12 * 6.28) * 3), 1, 1, "#d64541");
+    // 休憩スペース：コーヒーマシン・冷蔵庫・観葉植物
+    R(330, 30, 16, 22, "#3a3a44"); R(332, 33, 12, 6, "#1d1d24"); R(333, 34, 3, 1, Math.floor(t / 500) % 2 ? "#ff5d5d" : "#7a2d2d");
+    R(336, 44, 4, 4, "#f4f1ea");
+    if (Math.floor(t / 300) % 3 === 0) R(337, 41, 1, 2, "#e6e6e6");
+    R(306, 28, 18, 30, "#e9edf0"); R(306, 40, 18, 1, "#b8c0c6"); R(321, 32, 1, 5, "#8a949b");
+    plant(258, 30);
+    // 社長室の植物・本棚
+    plant(88, 64);
+    R(8, 30, 20, 26, "#6b4424"); R(9, 31, 18, 7, "#3a2412"); R(9, 40, 18, 7, "#3a2412"); R(9, 49, 18, 6, "#3a2412");
+    ["#d64541", "#3a77c2", "#e0b83a", "#3d7a3e", "#e98a3c", "#7a4fb0"].forEach((c, k) => {
+      R(10 + k * 3, 32 + (k % 2), 2, 6 - (k % 2), c); R(11 + k * 3 - 1, 41, 2, 6, c);
+    });
+
+    // 執務エリアの小物
+    plant(240, 118); plant(240, 170);
+    R(330, 170, 22, 14, "#d5d8de"); R(332, 168, 18, 3, "#b8bcc4"); R(334, 175, 14, 2, "#2b2a33"); // コピー機
+    R(334, 182, 14, 3, "#ffffff");
+    // 部署の床ライン
+    R(16, 108, 210, 1, "#a98858"); R(16, 160, 300, 1, "#a98858"); R(296, 108, 40, 1, "#a98858");
+  }
+  function plant(x, y) {
+    R(x + 2, y + 10, 8, 7, "#b5653a"); R(x + 3, y + 16, 6, 1, "#8a4a28");
+    R(x + 3, y + 2, 2, 8, "#3e8e4f"); R(x + 7, y + 3, 2, 7, "#3e8e4f"); R(x, y + 5, 3, 3, "#4fa860");
+    R(x + 9, y + 1, 3, 4, "#4fa860"); R(x + 5, y, 2, 6, "#2f7a3e");
+  }
+
+  // ---------- 描画：家具（y で前後を決める） ----------
+  function furniture(t) {
+    const list = [];
+    // 社長の机（社長の前に来る）
+    list.push({ y: 70, draw: () => {
+      R(30, 58, 46, 4, "#5c3a22"); R(30, 62, 46, 8, "#43291a"); R(32, 70, 3, 4, "#2e1c11"); R(71, 70, 3, 4, "#2e1c11");
+      R(58, 52, 12, 6, "#c7ccd4"); R(59, 53, 10, 4, "#2c3e50"); R(56, 58, 16, 1, "#9aa1ab");
+      R(36, 55, 6, 3, "#f4f1ea"); R(44, 56, 4, 2, "#d64541");
+    }});
+    // 会議テーブル
+    list.push({ y: 72, draw: () => {
+      R(140, 58, 72, 4, "#7a5230"); R(140, 62, 72, 8, "#5e3d22");
+      R(146, 70, 3, 4, "#3e2814"); R(203, 70, 3, 4, "#3e2814");
+      R(154, 59, 6, 2, "#f4f1ea"); R(176, 59, 4, 2, "#f4f1ea"); R(196, 59, 6, 2, "#e9e2cf");
+    }});
+    // 会議室の椅子（下側の席）
+    [150, 166, 182, 198].forEach(x => list.push({ y: 88, draw: () => drawChair(x, 88) }));
+    // ソファ（背もたれは後ろ、座面は前）
+    list.push({ y: 55, draw: () => { R(264, 52, 38, 8, "#3b5b8f"); R(262, 52, 3, 14, "#2f4a75"); R(301, 52, 3, 14, "#2f4a75"); } });
+    list.push({ y: 67, draw: () => { R(264, 60, 38, 6, "#4a6fa8"); R(264, 66, 38, 2, "#2f4a75"); } });
+    // 執務机と椅子
+    actors.forEach(a => {
+      if (a.desk.face !== "up") return;
+      list.push({ y: a.desk.deskTop + 8, draw: () => drawDeskRow(a, t) });
+      list.push({ y: a.desk.y + 1, draw: () => drawChair(a.desk.x, a.desk.y) });
+    });
+    return list;
+  }
+
+  // ---------- 吹き出し・名札 ----------
+  const tagEls = {}, bubbleEls = {};
+  let speakerId = null;
+  function ensureOverlay() {
+    actors.forEach(a => {
+      const tg = document.createElement("div"); tg.className = "tag"; tg.textContent = a.name;
+      overlay.appendChild(tg); tagEls[a.id] = tg;
+      const bb = document.createElement("div"); bb.className = "bubble"; bb.hidden = true;
+      overlay.appendChild(bb); bubbleEls[a.id] = bb;
+    });
+    const signs = [["社長室", 54, 31], ["会議室", 128, 31], ["休憩", 278, 31], ["企画・品質", 34, 104], ["制作", 22, 156]];
+    signs.forEach(([txt, x, y]) => {
+      const el = document.createElement("div"); el.className = "sign"; el.textContent = txt;
+      el.dataset.x = x; el.dataset.y = y; overlay.appendChild(el);
+    });
+    const bd = document.createElement("div"); bd.className = "board"; bd.id = "board";
+    bd.dataset.x = 175; bd.dataset.y = 12; overlay.appendChild(bd);
+  }
+
+  function pickSpeakers(t) {
+    const show = new Set();
+    const ceo = byId.ceo;
+    // 会議：1人ずつ順番に話す
+    const inMeet = actors.filter(a => a.status === "meeting" && !a.walking && a.say);
+    if (inMeet.length) {
+      const sp = inMeet[Math.floor(t / 2800) % inMeet.length];
+      speakerId = sp.id; show.add(sp.id);
+    } else speakerId = null;
+    // 社長がオーナーと話している・待っている
+    if (["talking", "waiting"].includes(ceo.status) && ceo.say && !ceo.walking) show.add("ceo");
+    // 席で働いている人：1人ずつ
+    const desk = actors.filter(a => a.status !== "meeting" && a.id !== "ceo" && a.say && !a.walking &&
+      ["working", "thinking", "done", "waiting", "talking"].includes(a.status));
+    if (desk.length) show.add(desk[Math.floor(t / 3000) % desk.length].id);
+    return show;
+  }
+
+  function layoutOverlay(t) {
+    const s = stageEl.clientWidth / W;
+    overlay.style.setProperty("--fs", Math.max(9, Math.min(14, s * 4.2)) + "px");
+    overlay.style.setProperty("--fs-tag", Math.max(6, Math.min(12, s * 3.4)) + "px");
+    const show = pickSpeakers(t);
+    actors.forEach(a => {
+      const tg = tagEls[a.id];
+      tg.hidden = a.status === "meeting" && !a.walking && MEETING_SEATS.includes(a.loc);
+      tg.style.left = a.x * s + "px";
+      tg.style.top = (a.y + 1) * s + "px";
+      const bb = bubbleEls[a.id];
+      if (show.has(a.id)) {
+        bb.hidden = false;
+        bb.innerHTML = `<b>${esc(a.name)}</b>${esc(a.say)}`;
+        const bx = Math.max(40, Math.min(W - 40, a.x));
+        bb.style.left = bx * s + "px";
+        bb.style.top = (a.y - 19) * s + "px";
+      } else bb.hidden = true;
+    });
+    overlay.querySelectorAll(".sign, .board").forEach(el => {
+      el.style.left = el.dataset.x * s + "px"; el.style.top = el.dataset.y * s + "px";
+    });
+    const mt = state && state.meeting;
+    document.getElementById("board").textContent = mt && mt.name ? `${mt.name}${mt.round ? ` R${mt.round}` : ""}` : "";
+  }
+
+  // ---------- 休憩（待機中の人がときどきコーヒーへ） ----------
+  let now = 0, nextCoffee = 4000;
+  function coffeeBreaks() {
+    if (now > nextCoffee) {
+      nextCoffee = now + 6000 + Math.random() * 6000;
+      const idle = actors.filter(a => a.status === "idle" && a.loc === a.desk && !a.walking && a.id !== "ceo");
+      const used = new Set(actors.filter(a => LOUNGE_SPOTS.includes(a.loc)).map(a => a.loc));
+      const free = LOUNGE_SPOTS.filter(sp => !used.has(sp));
+      if (idle.length && free.length) {
+        const a = idle[Math.floor(Math.random() * idle.length)];
+        a.coffeeUntil = now + 9000 + Math.random() * 5000;
+        moveTo(a, free[Math.floor(Math.random() * free.length)]);
+      }
+    }
+    actors.forEach(a => {
+      if (a.coffeeUntil && now > a.coffeeUntil) {
+        a.coffeeUntil = 0;
+        if (a.status !== "meeting") moveTo(a, a.desk);
+      } else if (a.coffeeUntil && a.status !== "idle") {
+        a.coffeeUntil = 0; moveTo(a, a.desk);
+      }
+    });
+  }
+
+  // ---------- ループ ----------
+  let prev = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - prev) / 1000); prev = ts; now = ts;
+    coffeeBreaks();
+    actors.forEach(a => {
+      if (!a.path.length) { a.walking = false; a.face = a.loc.face || "down"; return; }
+      const p = a.path[0];
+      const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), stepLen = SPEED * dt;
+      if (d <= stepLen) { a.x = p.x; a.y = p.y; a.path.shift(); }
+      else { a.x += dx / d * stepLen; a.y += dy / d * stepLen; }
+      a.walking = true;
+      a.face = dy < -0.01 && Math.abs(dy) > Math.abs(dx) ? "up" : "down";
+    });
+
+    drawRoom(ts);
+    const items = furniture(ts);
+    actors.forEach(a => items.push({ y: a.y, draw: () => drawChar(a, ts), char: true }));
+    items.sort((p, q) => p.y - q.y || (p.char ? -1 : 1));
+    items.forEach(it => it.draw());
+    actors.forEach(a => drawIcon(a, ts));
+    layoutOverlay(ts);
+    requestAnimationFrame(frame);
+  }
+
+  ensureOverlay();
+  renderPanel();
+  loadState();
+  setInterval(loadState, 3000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
