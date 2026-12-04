@@ -1,6 +1,6 @@
 # 今の状態
 
-- 段階: 実装中
+- 段階: レビュー中
 - 進行中のプロダクト: contract-doc-builder
 - 作業ブランチ: product/contract-doc-builder
 - 最終更新: 2026-12-03
