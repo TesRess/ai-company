@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>1日目の確認（契約書類まとめ作成）</title>
+<style>
+  body { font-family: "Yu Gothic UI", "Meiryo", sans-serif; margin: 24px auto; max-width: 860px; padding: 0 16px; color: #222; line-height: 1.7; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 18px; margin-top: 28px; border-left: 6px solid #2a6db0; padding-left: 8px; }
+  section { border: 1px solid #ccc; border-radius: 6px; padding: 12px 16px; margin: 12px 0; }
+  button { font-size: 15px; padding: 6px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
+  .result { margin: 6px 0; padding: 6px 10px; border-radius: 4px; background: #f3f3f3; white-space: pre-wrap; }
+  .ok { background: #e6f4e6; }
+  .ng { background: #fde8e8; }
+  .warn { background: #fff6d6; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
+  textarea { width: 100%; height: 180px; font-family: inherit; font-size: 14px; }
+  .note { color: #555; font-size: 14px; }
+  footer { margin-top: 32px; color: #777; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>1日目の確認（契約書類まとめ作成ツール）</h1>
+<p class="note">このページは確認用です。通信はしません。上から順に試して、いちばん下の「結果のまとめ」を写して（または画面を撮って）知らせてください。</p>
+
+<h2>1. ブラウザ</h2>
+<section>
+  <table>
+    <tr><th>使っているブラウザ</th><td id="d1-browser">-</td></tr>
+    <tr><th>保存先フォルダを選べるか</th><td id="d1-picker">-</td></tr>
+    <tr><th>開き方</th><td id="d1-protocol">-</td></tr>
+  </table>
+</section>
+
+<h2>2. 保存先フォルダに保存できるか</h2>
+<section>
+  <p>① 「保存先フォルダを選ぶ」で、試しに使ってよい空のフォルダを選びます。「このフォルダへの保存を許可しますか」と聞かれたら「許可」（または「変更を保存」）を押してください。<br>
+     ② 「書き込みテスト」を押すと「確認用 書き込みテスト.txt」を保存します。<br>
+     ③ もう一度「書き込みテスト」を押すと、同じ名前があるので<strong>書かずに止まる</strong>はずです。</p>
+  <button id="d1-pick">保存先フォルダを選ぶ</button>
+  <button id="d1-write">書き込みテスト</button>
+  <div id="d1-dir" class="result">保存先フォルダ: まだ選んでいません</div>
+  <div id="d1-write-result" class="result">-</div>
+</section>
+
+<h2>3. 前回のフォルダを覚えていられるか</h2>
+<section>
+  <p>2で保存先フォルダを選んだあと、<strong>このページを閉じて、もう一度ダブルクリックで開いて</strong>ください。下に前回のフォルダ名が出れば「覚えていられる」です。<br>
+     「前回のフォルダを使う」を押したときに「許可しますか」と聞かれるかも見てください。</p>
+  <button id="d1-reuse">前回のフォルダを使う</button>
+  <div id="d1-remember" class="result">-</div>
+</section>
+
+<h2>4. Excel書式の試作</h2>
+<section>
+  <p>目印（<code>{{お客様名1}}</code> など）を入れた .xlsx を1つ選び、「試作を作って保存」を押します。目印をダミーの値（山田 太郎、2026-12-10、30,000,000 など。知らない目印は「テスト」）に置き換えて「試作 &lt;元の名前&gt;」で保存します。<br>
+     保存先フォルダが使えないブラウザでは、ZIP 1つ（試作.zip）をダウンロードします。<br>
+     ダミーのひな形に加えて、<strong>会社の電子契約承諾書のコピーに目印を数か所入れたもの</strong>でも試してください（原本は使わないでください）。</p>
+  <input type="file" id="d1-xlsx" accept=".xlsx">
+  <button id="d1-trial">試作を作って保存</button>
+  <div id="d1-trial-result" class="result">-</div>
+</section>
+
+<h2>5. 試作のExcelを会社のExcelで開いて見ること</h2>
+<section>
+  <p>試作のファイルと、元のひな形を並べて開き、次を見比べてください。</p>
+  <ol>
+    <li>罫線が同じか</li>
+    <li>結合したセルが同じか</li>
+    <li>太字・文字の大きさ・色が同じか</li>
+    <li>数式が残っているか（セルを選んで、上の数式バーに式が出るか）</li>
+    <li>印刷範囲が同じか（ファイル → 印刷 の画面で見る）</li>
+    <li>表示形式が同じか（金額の「,」区切りや「円」、日付の「年月日」の出方）</li>
+    <li>セル全体が目印だった金額・日付のセルが、数値・日付として入っているか（左上に緑の三角が出ない。右寄せになる）</li>
+    <li>合計などの数式が新しい金額で計算し直されているか</li>
+    <li>開いたときに「問題が見つかりました」「修復しますか」などが出ないか</li>
+    <li>（ZIPのとき）展開したファイル名が文字化けしていないか</li>
+  </ol>
+  <p class="note">どれか1つでも崩れていたら、その内容を知らせてください。崩れた場合、Excelの書類は別のやり方（入力シートを参照するExcelの数式）に切り替えます。</p>
+</section>
+
+<h2>結果のまとめ</h2>
+<section>
+  <p class="note">この欄の文字をすべて選んでコピーし、知らせてください（Excelの見た目の結果は、5の番号ごとに「同じ／崩れた」を書き足してください）。</p>
+  <textarea id="d1-summary" readonly></textarea>
+</section>
+
+<footer>使用している部品: JSZip（MIT License）</footer>
+<!--SCRIPT-->
+</body>
+</html>

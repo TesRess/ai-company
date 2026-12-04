@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>契約書類まとめ作成</title>
+<!--STYLE-->
+</head>
+<body>
+<main class="page">
+  <h1>契約書類まとめ作成</h1>
+
+  <section class="step" id="step1" aria-labelledby="step1-title">
+    <h2 id="step1-title">① 置く</h2>
+    <div class="place-row">
+      <div class="place-label">入力シート</div>
+      <div class="place-body">
+        <button type="button" id="pick-input" class="btn">入力シートを選ぶ</button>
+        <span id="input-name" class="place-name muted">まだ選んでいません</span>
+        <input type="file" id="input-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      </div>
+    </div>
+    <div class="place-row">
+      <div class="place-label">ひな形フォルダ</div>
+      <div class="place-body">
+        <span id="template-name" class="place-name muted">まだ選んでいません</span>
+        <button type="button" id="pick-template" class="btn btn-small">ひな形フォルダを選ぶ</button>
+        <input type="file" id="template-files" webkitdirectory multiple hidden>
+      </div>
+    </div>
+    <div class="place-row">
+      <div class="place-label">保存先フォルダ</div>
+      <div class="place-body" id="save-body">
+        <span id="save-name" class="place-name muted">まだ選んでいません</span>
+        <button type="button" id="pick-save" class="btn btn-small">保存先フォルダを選ぶ</button>
+        <p id="save-hint" class="hint">フォルダを選ぶと、ブラウザから「このフォルダへの保存を許可しますか」と聞かれます。そのときは「許可」を押してください。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="step2" aria-labelledby="step2-title">
+    <h2 id="step2-title">② 確認</h2>
+    <div id="check-area" aria-live="polite"></div>
+  </section>
+
+  <section class="step" id="step3" aria-labelledby="step3-title">
+    <h2 id="step3-title">③ 作成</h2>
+    <button type="button" id="create" class="btn btn-create" disabled>作成する</button>
+    <div id="create-reason" class="reason" aria-live="polite"></div>
+  </section>
+
+  <section class="step" id="after" aria-labelledby="after-title" hidden>
+    <h2 id="after-title">作成後</h2>
+    <div id="after-area" aria-live="polite"></div>
+  </section>
+
+  <footer class="footer">使用している部品: JSZip（MIT License）</footer>
+</main>
+<!--SCRIPT-->
+</body>
+</html>

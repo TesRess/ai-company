@@ -1,0 +1,203 @@
+/* 契約書類まとめ作成 — 画面の見た目。赤 = 作成できない、黄色 = 作成はできる、灰色 = 案内。 */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f4f4f2;
+  color: #222;
+  font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo", "Hiragino Sans", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 24px 40px;
+}
+
+h1 {
+  font-size: 24px;
+  margin: 8px 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #888;
+}
+
+.step {
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 12px 20px 16px;
+  margin-bottom: 16px;
+}
+
+.step h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+
+/* ① 置く */
+.place-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #eee;
+}
+.place-row:first-of-type { border-top: none; }
+.place-label {
+  flex: 0 0 8em;
+  font-weight: bold;
+  padding-top: 6px;
+}
+.place-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.place-name { font-size: 17px; padding-top: 2px; }
+.place-name.chosen { font-weight: bold; }
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: #555;
+  font-size: 14px;
+}
+
+/* ボタン */
+.btn {
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 16px;
+  border: 1px solid #666;
+  border-radius: 4px;
+  background: #fafafa;
+  color: #222;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: #eaeaea; }
+.btn:focus-visible { outline: 3px solid #4a7fd0; outline-offset: 2px; }
+.btn-small { font-size: 15px; padding: 4px 12px; }
+.btn-create {
+  font-size: 20px;
+  font-weight: bold;
+  padding: 10px 28px;
+  background: #1f6f3f;
+  border-color: #1f6f3f;
+  color: #fff;
+}
+.btn-create:hover:not(:disabled) { background: #185832; }
+.btn:disabled {
+  background: #ddd;
+  border-color: #bbb;
+  color: #888;
+  cursor: not-allowed;
+}
+
+/* 案内（灰色） */
+.muted { color: #666; }
+.info {
+  background: #f0f0f0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 10px 14px;
+  color: #444;
+  margin: 8px 0;
+}
+.info p { margin: 0 0 6px; }
+.info p:last-child { margin-bottom: 0; }
+
+/* 問題（赤）・注意（黄色） */
+.box {
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin: 8px 0 12px;
+}
+.box-title { font-weight: bold; margin: 0 0 6px; font-size: 17px; }
+.box ul { margin: 0; padding-left: 1.2em; list-style: "・"; }
+.box li { margin: 4px 0; padding-left: 0.2em; }
+.box .next { display: block; margin-left: 0.5em; }
+.box-error {
+  background: #fdecec;
+  border: 2px solid #c62828;
+  color: #7a1010;
+}
+.box-error .box-title { color: #b71c1c; }
+.box-warning {
+  background: #fff8d6;
+  border: 2px solid #d9a800;
+  color: #5a4600;
+}
+.box-notice {
+  background: #eef4ff;
+  border: 2px solid #2f5fb3;
+  color: #1a3466;
+}
+.box-notice ol { margin: 4px 0 0; padding-left: 1.6em; }
+
+/* 要点（大きな文字） */
+.summary {
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  gap: 4px 12px;
+  font-size: 21px;
+  margin: 8px 0 16px;
+  padding: 10px 14px;
+  background: #f7f9fc;
+  border: 1px solid #d5dde8;
+  border-radius: 4px;
+}
+.summary dt { font-weight: bold; }
+.summary dd { margin: 0; }
+.summary .sub { font-size: 15px; color: #555; }
+
+/* 書類の一覧 */
+.docs-title { font-size: 17px; font-weight: bold; margin: 8px 0 4px; }
+.doc-list { list-style: none; margin: 0; padding: 0; }
+.doc {
+  padding: 8px 10px;
+  border-top: 1px solid #e4e4e4;
+}
+.doc:first-child { border-top: none; }
+.doc.has-problem { border-left: 4px solid #c62828; }
+.doc.unchecked { color: #888; }
+.doc-head { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 17px; }
+.doc-head input { width: 20px; height: 20px; margin: 0; }
+.doc-line { margin-left: 28px; font-size: 15px; }
+.doc-line .k { color: #666; }
+.doc-problems {
+  margin: 4px 0 0 28px;
+  padding: 4px 10px;
+  font-size: 14px;
+  background: #f3f3f3;
+  border-radius: 4px;
+  color: #666;
+}
+.doc-problems ul { margin: 2px 0 0; padding-left: 1.2em; list-style: "・"; }
+.doc-problems.active { background: #fdecec; color: #7a1010; }
+details.markers-all { display: inline; }
+details.markers-all summary { display: inline; cursor: pointer; color: #2f5fb3; }
+details.markers-all[open] summary { margin-right: 6px; }
+
+/* ③ 作成 */
+.reason { margin-top: 8px; color: #444; }
+.reason p { margin: 4px 0; }
+
+/* 作成後 */
+.saved-title { font-size: 18px; font-weight: bold; margin: 4px 0; }
+.saved-list { margin: 4px 0 12px; padding-left: 1.2em; list-style: "・"; }
+.final-note {
+  font-weight: bold;
+  font-size: 17px;
+  margin: 12px 0;
+}
+
+.footer {
+  margin-top: 24px;
+  font-size: 12px;
+  color: #777;
+  text-align: center;
+}
