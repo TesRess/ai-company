@@ -403,6 +403,7 @@ sample-data/                 生成したダミー（コミットする。オー
 | `findLeftovers(bytes)` | → `Promise<string[]>`（残った目印の文字。例 `'{{担当者名}}'`, `'{{お客様名1'`, `'｛｛住所｝｝'`） |
 | `createDocuments({ validation, templates, saver })` | → `Promise<CreateResult>`。チェックした書類だけを作る |
 | `makeZip(files)` | `[{ name, bytes }]` → `Promise<Uint8Array>` |
+| `makeZipName(customer1, yyyymmdd)` | → `'契約書類 <お客様名1>様 <YYYYMMDD>.zip'`。作れないときは `null`（validate が `Validation.zipName` に入れる） |
 | `formatMoney(n)` / `formatDateJa(iso)` | `33000000` → `'33,000,000'`、`'2026-12-10'` → `'2026年12月10日'`（画面の「円」は画面側で付ける） |
 
 データの形:
@@ -429,12 +430,14 @@ Validation = { canCreate: boolean,                     // 赤が0件 かつ チ�
                summary: { customers: string[], contractDate: 'YYYY-MM-DD'|null,
                           changeDate: 'YYYY-MM-DD'|null, totalWithTax: number|null },
                dateForName: 'YYYYMMDD'|null,           // 変更契約日があればそれ、なければ契約日
+               zipName: string|null,                   // makeZipName(お客様名1, dateForName) が作る。作れないときは null。画面はこれを使う
                docs: Doc[], checkedCount: number, values: Values }
 Doc        = { fileName, title, ext, outputName: string|null, checked: boolean,
                markers: string[], problems: Problem[], warnings: Problem[] }   // 外した書類の問題もここには残る
 Values     = { [項目名]: { kind: 'text'|'money'|'date'|'empty',
                            text: string,               // 文中に入れる形（'30,000,000' / '2026年12月10日' / 空は ''）
-                           number?: number, date?: 'YYYY-MM-DD' } }
+                           number?: number, date?: 'YYYY-MM-DD',
+                           invalid?: true } }          // 形の誤りがある項目は { kind:'empty', text:'', invalid:true }（validate が赤にするので作られない）
 Problem    = { level: 'error'|'warning', code: string,
                message: string, next: string,           // 画面はこの2つをそのまま出す（→ の後が next）
                file?: string, item?: string, marker?: string }
@@ -444,7 +447,9 @@ Saver      = { kind: 'folder'|'zip', label: string,     // label = フォルダ�
                writeAll(files: [{ name, bytes }]): Promise<void> }   // 失敗は throw
 CreateResult = { ok: boolean, saved: string[], collisions: string[],
                  leftovers: [{ fileName: string, markers: string[] }],
-                 problems: Problem[], saverKind: 'folder'|'zip', zipName?: string }
+                 problems: Problem[],                   // 赤
+                 warnings: Problem[],                   // 黄色（code leftover。作成後の注意）
+                 saverKind: 'folder'|'zip', zipName?: string }
 ```
 
 - Problem の code: `input-unreadable` `input-missing-row`（お客様名1・契約日・契約金額 税込 の行がない）`input-duplicate-item` `required-empty` `money-format` `date-format` `filename-chars` `template-folder-empty` `template-unreadable` `marker-unknown` `marker-unclosed` `marker-fullwidth` `no-markers` `unsupported-format` `same-name` `none-checked` `save-failed` `leftover`。文言はデザイナーの表のとおり `messages.js` に置く。
@@ -478,6 +483,8 @@ CreateResult = { ok: boolean, saved: string[], collisions: string[],
 | qa（テスト） | ダミーの .xlsx/.docx を作る生成スクリプト（JSZip で XML を書く。罫線・結合セル・太字・数式・印刷範囲・数値と日付の表示形式、セル全体の目印と文中の目印、Wordの分かれた目印を含む。仕様の「テスト用ダミーデータ」を全部）。**配布用の空の `入力シート.xlsx`** もこのスクリプトで作る。自動テスト（下の「テストの中身」）。`makeMemorySaver` | `tests/` `sample-data/` `入力シート.xlsx` |
 | writer（説明書） | 使い方（開き方、入力シートのコピーの仕方、ひな形への目印の入れ方、書類の増やし方、項目の足し方と名前の決まり「金」「日」、変更契約、同名で止まったとき、ZIPのとき）、困ったとき（赤・黄色の文ごと）、**完成の条件をもとにした確認表**（オーナーがチェックを付けながら試せる形。使うダミーファイルの名前つき）、開発者向けのコマンド（短く） | `README.md` |
 
+- 画面には「ひな形フォルダを読む」ボタンがある（前回のフォルダの許可を聞き直して読み込む）。
+- 保存先の同名チェックは**大文字と小文字を区別しない**（Windows に合わせる）。`existingNames()` の名前と比べるときも同じ。
 - 生成物（`contract-doc-builder.html`、`day1/day1-check.html`）は `npm run build` だけが書く。誰が実行してもよい（中身は `src/` と `vendor/` で決まる）が、手で直さない。最後のビルドはレビューの前に backend-engineer が行う。
 - `sample-data/` の生成物も `npm run fixtures` だけが書く。
 
@@ -488,7 +495,7 @@ cd products/contract-doc-builder
 npm install          # jszip を入れる（初回だけ）
 npm run vendor       # node tools/copy-vendor.mjs（vendor/ を作り直すときだけ）
 npm run fixtures     # node tests/make-fixtures.mjs → sample-data/ と 入力シート.xlsx を作る
-npm test             # node --test tests/   （Node 22 の組み込みのテスト。追加の部品なし）
+npm test             # node --test "tests/*.test.mjs"（Node 22 の組み込みのテスト。追加の部品なし。Node 22 では `node --test tests/` が動かないためこの形）
 npm run build        # node build.mjs → contract-doc-builder.html と day1/day1-check.html
 ```
 
@@ -503,6 +510,10 @@ npm run build        # node build.mjs → contract-doc-builder.html と day1/day
 - ダミーのひな形の名前（書類名になる）: `電子契約承諾書.xlsx` `工事代金支払確認書 兼 変更契約書.xlsx` `契約前メモ.docx`。保存名は「<書類名> <お客様名1>様 <YYYYMMDD> v1.<拡張子>」、ZIPは「契約書類 <お客様名1>様 <YYYYMMDD>.zip」。
 - 差し替え口は `Saver`（形は上のとおり）。テスト用の `makeMemorySaver` は qa、本物は frontend。
 - 1日目の結果（フォルダ保存・覚えられるか・Excel書式）で作り方が変わったら、技術リーダーがこの節を直してから続ける。
+
+### 2版目の候補（今回はやらない）
+
+- 文字の項目の中の改行（Excelの Alt+Enter）は、Word では改行にならない（1行につながって入る）。
 
 ## 進み具合
 
