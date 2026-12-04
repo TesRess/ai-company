@@ -317,16 +317,192 @@
 
 ## 作り方と割り振り（architect が書く）
 
-- 技術:
-- フォルダ構成:
-- 画面と処理の受け渡し（関数名・データの形）:
+見込み: 7〜8日（1日目の確認 1日 / 処理と画面とテスト 4日 / つなぎ込みと説明書 1〜2日 / オーナーの完成確認と予備 1日）。
+
+### 技術
+
+- **形**: 開発中はファイルを分けて書き、依存なしの Node スクリプト `build.mjs` で **1つのHTML `contract-doc-builder.html`** にまとめる（CSS・JS・JSZip をすべて中に入れる。外部の読み込みなし、通信なし）。オーナーはまとめたHTMLだけを使う。
+- **部品は JSZip だけ**（3.10.1 に固定）。入手は `products/contract-doc-builder/` で `npm install jszip@3.10.1 --save-exact`（パッケージのインストールは外部送信に含まない）。`npm run vendor` で `node_modules/jszip/dist/jszip.min.js` と `node_modules/jszip/LICENSE.markdown` を `vendor/` に写し、`vendor/` はリポジトリに置く（`node_modules/` は置かない）。JSZip は MIT / GPLv3 の選択式で、**MIT として使う**。`build.mjs` はHTMLの先頭近くに `<!-- JSZip v3.10.1 (MIT License) https://stuk.github.io/jszip/ -->` と、`jszip.min.js` の先頭のライセンス注記をそのまま残す。画面の最下部にも小さく「使用している部品: JSZip（MIT License）」と出す。
+- **Excel・Word は自前で読む・書く**（JSZip で開いて XML を文字列として扱う。DOMParser は使わない＝Node のテストでも同じコードが動く）。
+  - 入力シート: 最初のワークシートだけを読む。`xl/sharedStrings.xml`（リッチテキストの `<r>` はつなぐ）、インライン文字列、数値、数式セルは保存されている計算結果（`<v>`）を読む。`xl/styles.xml` の表示形式から日付セルを見分ける（組み込み 14〜22・45〜47、または `y` `m` `d` を含むユーザー定義の形式）。`workbookPr date1904` も見る。
+  - 見出し行は、A〜C列が「項目名｜値｜必須」の最初の行。その下の行を項目として読む（項目名が空の行は飛ばす）。「必須」は空でなければ印あり（★・○・1 など何でも）。同じ項目名が2行あれば赤い問題。
+- **目印の決まり**: `{{` と `}}` のあいだを項目名とする。前後の空白は取り、全角の空白は半角に直して入力シートの項目名と比べる（`{{契約金額 税込}}` と `{{契約金額　税込}}` は同じ）。`{{` のあと、次の `{{` かセル／段落の終わりまでに `}}` がなければ「閉じていない」。`｛｛` `｝｝` があれば「全角」。
+- **項目の種類（金額・日付・文字）は項目名で決める**（入力シートは3列のままにするため）:
+  - 日付 = 名前の最後が「日」（契約日、変更契約日）
+  - 金額 = 名前に「金」を含む、または「消費税」（契約金額 税抜／税込、申込金、契約金、中間金、残金、変更前の金額、変更後の金額）
+  - それ以外は文字（電話・地番もそのまま文字で入れる）
+  - オーナーが項目を足すときの決まりとして説明書に書く（「金額の項目名には『金』を入れる」「日付の項目名は『日』で終える」「文字の項目名に『金』を入れない」）。
+- **受け付け方**（仕様5のとおり）: 金額は数値セル、または数字とカンマだけの文字（全角の数字・カンマは半角に直す）。小数・マイナスの数値セルも止める。日付は日付の表示形式の数値セル、または `YYYY-MM-DD` / `YYYY/MM/DD`（実在する日付か確かめる）。日付の項目に表示形式が日付でない数値セルが入っていたら止める。空欄は、必須でなければ「空」として受け付ける。
+- **Excel への差し込み**:
+  - **セル全体が1つの目印**のとき: 金額は数値（`<c>` から `t` を外して `<v>33000000</v>`）、日付はExcelの日付の数値（シリアル値）で入れる。`s`（書式）はそのまま。値が空なら値を消す（書式は残す）。文字はそのまま文字で入れる。
+  - **文字と一緒のセル**: 文字として置き換える。金額「30,000,000」、日付「2026年12月10日」（月日は0で埋めない）。
+  - 置き換えるのは `xl/sharedStrings.xml` の文字、ワークシートのインライン文字列と、セル全体が目印のセルの `<c>` 要素だけ。**ほかのXMLとファイル（スタイル・結合セル・印刷設定・数式・定義された名前）は1バイトも変えない**。リッチテキストの途中で目印が分かれていても、Wordと同じやり方でつないで置き換える。
+  - **開いたときの再計算**: `xl/workbook.xml` の `<calcPr>` に `fullCalcOnLoad="1"` を付ける（なければ足す）。
+- **Word への差し込み**: `word/document.xml` の段落（`<w:p>`）ごとに、中の `<w:t>` の文字をつないで目印を探し、置き換えた文字を**目印の始まりがある `<w:t>`** に入れ、残りの `<w:t>` から目印の部分を消す（その書式＝最初の文字の書式になる）。書き換えた `<w:t>` には `xml:space="preserve"` を付ける。ヘッダー・フッター・図形は置き換えない（仕様のとおり）。
+- **作成後の確認**: 作った書類の**すべての XML**（ヘッダー・図形を含む）からタグを除いた文字を調べ、`{{`・`｛｛`・閉じ忘れが残っていれば注意として返す（図形の中だけの目印はここで見つかる）。
+- **保存**:
+  - `showDirectoryPicker` が使えれば、保存先フォルダを `mode: 'readwrite'` で選ぶ。作る直前に、保存先に同じ名前があるかを**全部の名前について先に調べ**、1つでもあれば1枚も書かない。全部の書類を**メモリの中で先に作り終えてから**書き始める（途中で失敗したら赤「保存できませんでした」。書けた分の名前も出す）。
+  - `showDirectoryPicker` がなければ、自動で ZIP 1つのダウンロード（`<a download>`）に切り替える。ZIPの名前は「契約書類 <お客様名1>様 <YYYYMMDD>.zip」。
+  - ひな形フォルダは `showDirectoryPicker`（読むだけ。`mode: 'read'`）。使えなければ `<input type="file" webkitdirectory>` で毎回選ぶ。フォルダの直下だけを見る（中のフォルダは見ない）。
+  - **前回のフォルダを覚える**: フォルダの handle を IndexedDB に入れる。開き直したときは名前を表示し、使う前に `queryPermission` → 必要なら操作のときに `requestPermission`。IndexedDB や handle の保存が使えなければ毎回選ぶ（1日目に確かめる）。
+- **読むだけを守る**: 入力シート・ひな形は `File` から読むだけで、書き込み用の handle はひな形フォルダに作らない。書くのは保存先の新しいファイル（`getFileHandle(名前, { create: true })` は、同名がないと確かめた名前にだけ使う）。
+
+### フォルダ構成（`products/contract-doc-builder/`）
+
+```
+contract-doc-builder.html    まとめたHTML（npm run build で作る。手で直さない）← オーナーが使う
+入力シート.xlsx               配布用の空の入力シート（qa の生成スクリプトで作る）
+README.md                    説明書（確認表を含む）
+package.json / package-lock.json / .gitignore（node_modules/）
+build.mjs                    src と vendor を1つのHTMLにまとめる（依存なし）
+tools/copy-vendor.mjs        node_modules の JSZip を vendor/ に写す
+vendor/jszip.min.js, vendor/JSZIP-LICENSE.markdown
+src/core/                    処理（画面から切り離す。DOMを使わない。Node でもブラウザでも動く）
+  messages.js   問題・注意の文言（デザイナーの表の文をここに集める）
+  values.js     項目の種類の判定、受け付け、表示の形（formatMoney / formatDateJa）
+  markers.js    目印を探す（正しい目印・閉じていない・全角）
+  naming.js     保存ファイル名、ZIPの名前、使えない文字
+  xlsx-read.js  xlsx を読む共通の部品
+  input-sheet.js  readInputSheet
+  templates.js  classifyFiles / scanTemplate
+  validate.js   buildValues / validate
+  fill-xlsx.js, fill-docx.js, fill.js   fillTemplate / findLeftovers
+  create.js     createDocuments / makeZip
+src/ui/                      画面
+  index.html    ひな形（<!--STYLE--> と <!--SCRIPT--> の場所に build が中身を入れる）
+  style.css
+  pickers.js    ファイル・フォルダ選び、保存（Saver の本物）、IndexedDB で覚える
+  app.js        画面の組み立てと操作。最後に init() を呼ぶ
+src/day1/                    1日目の確認用（day1.html, day1.js）
+day1/day1-check.html         1日目の確認用のまとめたHTML（npm run build で作る）
+tests/                       自動テスト（*.test.mjs）、helpers/、make-fixtures.mjs
+sample-data/                 生成したダミー（コミットする。オーナーの完成確認にも使う）
+  入力シート/   1人.xlsx, 2人.xlsx, 変更契約.xlsx, 受け付け方とエラー確認用の各ファイル
+  ひな形/       電子契約承諾書.xlsx, 工事代金支払確認書 兼 変更契約書.xlsx, 契約前メモ.docx
+  ひな形_エラー確認/  打ち間違い・閉じていない・全角・目印なし・図形の中だけ・.xls・.doc・~$ のダミー
+```
+
+### まとめ方の約束（frontend と backend 両方が守る）
+
+- `src/` のJSは ES モジュールで書く。`import` は **1行で `import { a, b } from './x.js';` の形だけ**（相対パス）。`export` は `export function` / `export async function` / `export const` だけ（`export default` は使わない）。
+- `build.mjs` は import の行を消し、`export ` を取り、決まった順（`vendor/jszip.min.js` → `src/core/` を上の一覧の順 → `src/ui/pickers.js` → `src/ui/app.js`）につないで1つの `<script>`（即時関数で包む）に入れる。そのため**全ファイルを通して、いちばん外側の名前が重ならないこと**（重なれば build が止まる）。ファイルを足すときは backend-engineer に頼んで build の一覧に足してもらう。
+- JSZip は `src/core/` の中だけで、呼ばれたときに `globalThis.JSZip` から使う（読み込み時には触らない）。画面側は JSZip を直接使わず、ZIPは `makeZip` を呼ぶ。
+
+### 画面と処理の受け渡し（関数名・データの形）
+
+`src/core/` が出す関数（backend-engineer が作る。画面とテストはこれだけを使う）:
+
+| 関数 | 引数 → 戻り値 |
+|---|---|
+| `readInputSheet(bytes, fileName)` | `Uint8Array` と表示用の名前 → `Promise<InputSheet>`。読めないときも throw せず `ok: false` と problems を返す |
+| `classifyFiles(fileNames)` | フォルダ直下の名前の配列 → `{ targets: [{ fileName, title, ext }], unsupported: [fileName], ignored: [fileName] }`。`ext` は `'xlsx'`/`'docx'`。`~$` で始まる名前とその他の形式は ignored、.xls/.doc/.xlsm は unsupported |
+| `scanTemplate(bytes, fileName)` | → `Promise<Template>` |
+| `validate(input, templates, options)` | 同期で → `Validation`。チェックを切り替えたら、もう一度呼ぶ（軽い） |
+| `buildValues(input)` | → `Values`（validate の中でも使う） |
+| `fillTemplate(bytes, values)` | → `Promise<{ bytes: Uint8Array, leftovers: string[] }>`。xlsx/docx は中身から見分ける。渡された bytes は変えない |
+| `findLeftovers(bytes)` | → `Promise<string[]>`（残った目印の文字。例 `'{{担当者名}}'`, `'{{お客様名1'`, `'｛｛住所｝｝'`） |
+| `createDocuments({ validation, templates, saver })` | → `Promise<CreateResult>`。チェックした書類だけを作る |
+| `makeZip(files)` | `[{ name, bytes }]` → `Promise<Uint8Array>` |
+| `formatMoney(n)` / `formatDateJa(iso)` | `33000000` → `'33,000,000'`、`'2026-12-10'` → `'2026年12月10日'`（画面の「円」は画面側で付ける） |
+
+データの形:
+
+```
+InputSheet = { ok: boolean, fileName: string, items: Item[], problems: Problem[] }
+Item       = { name: string, raw: Cell, required: boolean, row: number }
+Cell       = { type: 'empty' } | { type: 'text', text: string }
+           | { type: 'number', number: number } | { type: 'date', date: 'YYYY-MM-DD' }
+
+Template   = { fileName, title, ext: 'xlsx'|'docx', bytes: Uint8Array,
+               markers: string[],                      // 見つかった項目名（重なりなし、出てきた順）
+               badMarkers: [{ text: string, reason: 'unclosed'|'fullwidth' }],
+               readError: string|null }                // 壊れていて開けないとき
+
+options    = { checked?: Set<fileName>,                // 省略時は全部オン
+               unsupported?: string[],                 // classifyFiles の unsupported
+               templateFolderName?: string,            // 文言用
+               existingNames?: Set<string>|null }      // 保存先にある名前（分かるときだけ。null なら調べない）
+
+Validation = { canCreate: boolean,                     // 赤が0件 かつ チェック1枚以上
+               problems: Problem[],                    // 赤（チェックした書類の問題と、入力シート全体の問題だけ）
+               warnings: Problem[],                    // 黄色
+               summary: { customers: string[], contractDate: 'YYYY-MM-DD'|null,
+                          changeDate: 'YYYY-MM-DD'|null, totalWithTax: number|null },
+               dateForName: 'YYYYMMDD'|null,           // 変更契約日があればそれ、なければ契約日
+               docs: Doc[], checkedCount: number, values: Values }
+Doc        = { fileName, title, ext, outputName: string|null, checked: boolean,
+               markers: string[], problems: Problem[], warnings: Problem[] }   // 外した書類の問題もここには残る
+Values     = { [項目名]: { kind: 'text'|'money'|'date'|'empty',
+                           text: string,               // 文中に入れる形（'30,000,000' / '2026年12月10日' / 空は ''）
+                           number?: number, date?: 'YYYY-MM-DD' } }
+Problem    = { level: 'error'|'warning', code: string,
+               message: string, next: string,           // 画面はこの2つをそのまま出す（→ の後が next）
+               file?: string, item?: string, marker?: string }
+
+Saver      = { kind: 'folder'|'zip', label: string,     // label = フォルダ名 または ZIP の名前
+               existingNames(): Promise<Set<string>>,   // zip は空の Set
+               writeAll(files: [{ name, bytes }]): Promise<void> }   // 失敗は throw
+CreateResult = { ok: boolean, saved: string[], collisions: string[],
+                 leftovers: [{ fileName: string, markers: string[] }],
+                 problems: Problem[], saverKind: 'folder'|'zip', zipName?: string }
+```
+
+- Problem の code: `input-unreadable` `input-missing-row`（お客様名1・契約日・契約金額 税込 の行がない）`input-duplicate-item` `required-empty` `money-format` `date-format` `filename-chars` `template-folder-empty` `template-unreadable` `marker-unknown` `marker-unclosed` `marker-fullwidth` `no-markers` `unsupported-format` `same-name` `none-checked` `save-failed` `leftover`。文言はデザイナーの表のとおり `messages.js` に置く。
+- 要点に使う項目名は `お客様名1` `お客様名2` `契約日` `変更契約日` `契約金額 税込`（`messages.js` か `values.js` に定数で置く）。
+- **フォルダ選択のテスト用差し替え口 = `Saver`**。本物は画面側の `makeFolderSaver(dirHandle)` と `makeZipSaver(zipName)`（`pickers.js`）。テストは `tests/helpers/` の `makeMemorySaver({ existing })`（書かれた名前と bytes を記録する）を渡す。ひな形フォルダの読み込みは画面側で `[{ name, bytes }]` にしてから core に渡すので、core はフォルダの API に触らない。
+
+### デザイナーが決めた3点
+
+1. **目印なしのひな形・対象外の形式は黄色で、作成は止めない**: できる。`no-markers` と `unsupported-format` は warnings に入れ、canCreate に数えない。対象外のファイルは docs に入らない（作らない）。ひな形フォルダに作れるものが1つもないときだけ赤（`template-folder-empty`）。
+2. **チェックを外した書類の問題は止める理由に数えない**: できる。書類ごとの問題（`marker-unknown` `marker-unclosed` `marker-fullwidth` `template-unreadable`、書類名の `filename-chars`、`same-name`）は Doc.problems に入れ、**チェックした書類の分だけ** Validation.problems に入れる。入力シート全体の問題（必須の空欄、金額・日付の形、お客様名の使えない文字）は、どの書類にも関わるため常に数える。外した書類の問題を一覧の中でどう見せるか（灰色で出すなど）は画面側で決めてよい。
+3. **同名ファイルを②確認の時点で出せるか**: **条件つきでできる**。保存先の handle の権限が `queryPermission` で `granted` のときは、入力シートを読んだ直後に `existingNames()` を取って `validate` の `existingNames` に渡し、赤で出す。`granted` でない（前回のフォルダで、まだ許可を押していない）ときは②では調べず、③を押したとき（ボタンを押した操作の中で `requestPermission`）に `createDocuments` の中で必ず調べ直す。ZIPのときは調べない（①の案内どおり）。
+
+### 1日目の確認用HTML
+
+- **作る人: backend-engineer**（いちばん最初の仕事）。`src/day1/` に書き、`npm run build` で `day1/day1-check.html` を作る。ダミーのひな形は qa が先に `sample-data/ひな形/` の Excel 2つを作る（qa のいちばん最初の仕事）。
+- 中身（1画面）:
+  1. 使っているブラウザの名前と版、`showDirectoryPicker` が使えるかを表示。
+  2. 保存先フォルダを選び、「確認用 書き込みテスト.txt」を保存できるか。同じ名前がある場合に書かずに止まるか。
+  3. ページを開き直したとき、前回のフォルダ名が出るか（IndexedDB に handle を覚える）、許可の聞かれ方。
+  4. Excel書式の試作: .xlsx を1つ選ぶと、`fill-xlsx.js` の本物の処理で目印をダミーの値（`お客様名1`=山田 太郎、`契約日`=2026-12-10、金額の項目=30000000 など。知らない目印は「テスト」）に置き換えて「試作 <元の名前>」で保存（使えなければZIP）。
+  5. オーナーに見てもらうことの一覧（罫線・結合セル・数式・印刷範囲・表示形式、数値として入ったか、再計算されたか）を画面に書いておく。
+- オーナーには、ダミーのひな形に加えて、**会社の電子契約承諾書のコピーに目印を数か所入れたもの**でも試してもらう（生成したダミーは本物のExcelが作ったファイルと中身の書き方が違うため。書類はリポジトリに入れない）。崩れたら仕様の「1日目の確認」4のとおりB案に切り替え、割り振りを見直す。
+- 1日目に必要な分だけ先に作る順番: backend は `xlsx-read.js` `markers.js` `values.js` `fill-xlsx.js` と `build.mjs`、`tools/copy-vendor.mjs`、`package.json`。
+
+### 割り振り
 
 | 担当 | 作業 | 書いてよい場所 |
 |---|---|---|
-| frontend-engineer（画面） | | |
-| backend-engineer（処理・データ） | | |
-| qa（テスト） | ダミーデータとテスト | |
-| writer（説明書） | README.md | `products/contract-doc-builder/README.md` |
+| frontend-engineer（画面） | 1画面（①置く→②確認→③作成→作成後）。デザイナーの「画面と操作」どおりの表示と文。ファイル・フォルダ選び、IndexedDB で前回のフォルダを覚える、`makeFolderSaver` / `makeZipSaver`（ZIPのダウンロード）、チェック欄の切り替えで `validate` を呼び直す、②の時点の同名チェック（権限が granted のときだけ）、最下部のJSZipのライセンス表記 | `src/ui/`（`index.html` `style.css` `pickers.js` `app.js`） |
+| backend-engineer（処理・データ） | 1日目の確認用HTML（最初）。`src/core/` の全関数（上の表）。`build.mjs`、`tools/copy-vendor.mjs`、`package.json`（jszip 3.10.1 固定、scripts）、`.gitignore`、`vendor/` | `src/core/` `src/day1/` `build.mjs` `tools/` `vendor/` `package.json` `package-lock.json` `.gitignore` |
+| qa（テスト） | ダミーの .xlsx/.docx を作る生成スクリプト（JSZip で XML を書く。罫線・結合セル・太字・数式・印刷範囲・数値と日付の表示形式、セル全体の目印と文中の目印、Wordの分かれた目印を含む。仕様の「テスト用ダミーデータ」を全部）。**配布用の空の `入力シート.xlsx`** もこのスクリプトで作る。自動テスト（下の「テストの中身」）。`makeMemorySaver` | `tests/` `sample-data/` `入力シート.xlsx` |
+| writer（説明書） | 使い方（開き方、入力シートのコピーの仕方、ひな形への目印の入れ方、書類の増やし方、項目の足し方と名前の決まり「金」「日」、変更契約、同名で止まったとき、ZIPのとき）、困ったとき（赤・黄色の文ごと）、**完成の条件をもとにした確認表**（オーナーがチェックを付けながら試せる形。使うダミーファイルの名前つき）、開発者向けのコマンド（短く） | `README.md` |
+
+- 生成物（`contract-doc-builder.html`、`day1/day1-check.html`）は `npm run build` だけが書く。誰が実行してもよい（中身は `src/` と `vendor/` で決まる）が、手で直さない。最後のビルドはレビューの前に backend-engineer が行う。
+- `sample-data/` の生成物も `npm run fixtures` だけが書く。
+
+### テストの動かし方
+
+```
+cd products/contract-doc-builder
+npm install          # jszip を入れる（初回だけ）
+npm run vendor       # node tools/copy-vendor.mjs（vendor/ を作り直すときだけ）
+npm run fixtures     # node tests/make-fixtures.mjs → sample-data/ と 入力シート.xlsx を作る
+npm test             # node --test tests/   （Node 22 の組み込みのテスト。追加の部品なし）
+npm run build        # node build.mjs → contract-doc-builder.html と day1/day1-check.html
+```
+
+- テストファイルは先頭で `tests/helpers/setup.mjs` を読み、`globalThis.JSZip` を入れてから `../src/core/*.js` を import する。
+- テストの中身（qa）: 入力シートの受け付け方の表（仕様の受け付ける／止まる全部）、validate の各問題と code、チェックを外した書類の問題を数えないこと、黄色は canCreate を止めないこと、xlsx の差し込み（セル全体の目印が数値・日付シリアルになり `s` が同じ、文中は「30,000,000」「2026年12月10日」、`fullCalcOnLoad="1"`、**書き換えたパート以外の zip の中身が1バイトも変わらない**こと）、docx の分かれた目印、作成後の残り目印（図形の中だけ）、createDocuments（同名が1つでもあれば `writeAll` が呼ばれない、チェックした書類だけ、ファイル名の日付が変更契約日、2人目が空でもエラーにならない、渡した bytes が変わらない）、build 後のHTMLに外部の読み込み（`src="http` `href="http` `fetch(` `import(`）がないこと。
+
+### 担当どうしの約束（まとめ）
+
+- 関数名と引数・戻り値: 上の「画面と処理の受け渡し」の表とデータの形。変えたいときは技術リーダーに言ってからこの節を直す。
+- 問題・注意の文は core（`messages.js`）が作り、画面は `message` と `next` をそのまま出す（画面側で文を作らない。ただし灰色の案内・作成後の決まった文・ZIPの展開の案内は画面側）。
+- 項目名（入力シート・ダミー・説明書で同じ字にする）: `お客様名1` `ふりがな1` `お客様名2` `ふりがな2` `住所` `電話` `建築地の住所` `地番` `商品名` `担当者名` `契約日` `契約金額 税抜` `消費税` `契約金額 税込` `申込金` `契約金` `中間金` `残金` `変更契約日` `変更前の金額` `変更後の金額`（「契約金額」と「税込」のあいだは半角の空白1つ）。必須の印は `★`。入力シートの見出しは `項目名` `値` `必須`、最初のシート。
+- ダミーのひな形の名前（書類名になる）: `電子契約承諾書.xlsx` `工事代金支払確認書 兼 変更契約書.xlsx` `契約前メモ.docx`。保存名は「<書類名> <お客様名1>様 <YYYYMMDD> v1.<拡張子>」、ZIPは「契約書類 <お客様名1>様 <YYYYMMDD>.zip」。
+- 差し替え口は `Saver`（形は上のとおり）。テスト用の `makeMemorySaver` は qa、本物は frontend。
+- 1日目の結果（フォルダ保存・覚えられるか・Excel書式）で作り方が変わったら、技術リーダーがこの節を直してから続ける。
 
 ## 進み具合
 
